@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scroll-behavior: smooth;
+  background-color: #FBFBF9;
+  color: #18181B;
+}
+
+body {
+  background-color: #FBFBF9;
+  color: #18181B;
+  overflow-x: hidden;
+}
+
+/* ==========================================================================
+   APPLE LIQUID GLASS (iOS / visionOS Frosted Glass System)
+   ========================================================================== */
+@layer components {
+  .apple-glass {
+    @apply bg-white/60 backdrop-blur-2xl border border-white/80 shadow-[inset_0_1px_1px_rgba(255,255,255,0.95),0_12px_40px_rgba(0,0,0,0.06)];
+  }
+  .apple-glass-pill {
+    @apply bg-white/70 backdrop-blur-2xl border border-white/90 shadow-[inset_0_1px_1px_rgba(255,255,255,0.95),0_8px_32px_rgba(0,0,0,0.06)];
+  }
+  .apple-glass-dark {
+    @apply bg-[#18181B]/85 backdrop-blur-2xl border border-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.18),0_20px_50px_rgba(0,0,0,0.16)];
+  }
+}
+
+/* Masquer la scrollbar horizontale sur les filtres mobile */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Animation de la Galerie Culinaire en Mouvement */
+@keyframes culinaryScroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-culinary-flow {
+  animation: culinaryScroll 45s linear infinite;
+}
+
+.pause-flow-on-hover:hover .animate-culinary-flow {
+  animation-play-state: paused;
+}
+
+/* Flottement lent des auras ambiantes */
+@keyframes auraFloatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, -18px, 0) scale(1.06);
+  }
+}
+
+.animate-aura-slow {
+  animation: auraFloatSlow 16s ease-in-out infinite;
+}

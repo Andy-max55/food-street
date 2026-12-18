@@ -1,0 +1,344 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StaffRole {
+  CASHIER
+  MANAGER
+  SUPER_ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderSource {
+  POS_SUR_PLACE
+  POS_A_EMPORTER
+  CLICK_AND_COLLECT
+}
+
+enum PaymentMethod {
+  ESPECES
+  CB
+  TICKET_RESTO
+  NON_PAYE
+}
+
+enum CashSessionStatus {
+  OPEN
+  CLOSED
+}
+
+enum LeadSource {
+  NEWSLETTER
+  REVIEW_FUNNEL
+  MINI_GAME
+  ORDER
+}
+
+enum PromoType {
+  MONTHLY_RAFFLE
+  INSTANT_PRIZE
+  DISCOUNT
+}
+
+enum PromoSource {
+  REVIEW_FUNNEL
+  MINI_GAME
+  CAMPAIGN
+}
+
+enum PromoCodeStatus {
+  ACTIVE
+  USED
+  EXPIRED
+}
+
+enum ScanSource {
+  QR_AVIS
+  QR_MENU
+  QR_JEUX
+}
+
+enum OptionGroupType {
+  SINGLE
+  MULTIPLE
+}
+
+enum StockMovementType {
+  INVENTORY_COUNT
+  DELIVERY
+  SALE
+  WASTE
+}
+
+model StaffUser {
+  id                  String                @id @default(cuid())
+  name                String
+  email               String                @unique
+  passwordHash        String
+  pinCodeHash         String?
+  role                StaffRole             @default(CASHIER)
+  isActive            Boolean               @default(true)
+  failedLoginAttempts Int                   @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime              @default(now())
+  orders              Order[]               @relation("CashierOrders")
+  openedSessions      CashRegisterSession[] @relation("OpenedSessions")
+  closedSessions      CashRegisterSession[] @relation("ClosedSessions")
+  stockMovements      StockMovement[]
+}
+
+model AdminUser {
+  id                  String    @id @default(cuid())
+  email               String    @unique
+  passwordHash        String
+  name                String
+  role                String    @default("ADMIN")
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime  @default(now())
+}
+
+model MenuItem {
+  id            String               @id @default(cuid())
+  name          String
+  description   String
+  priceCents    Int
+  category      String
+  imageUrl      String
+  isPopular     Boolean              @default(false)
+  isVegetarian  Boolean              @default(false)
+  isSpicy       Boolean              @default(false)
+  stockQuantity Int?
+  lowStockAlert Int                  @default(5)
+  isAvailable   Boolean              @default(true)
+  createdAt     DateTime             @default(now())
+  orderItems    OrderItem[]
+  optionGroups  OptionGroup[]
+  ingredients   MenuItemIngredient[]
+}
+
+model OptionGroup {
+  id            String          @id @default(cuid())
+  name          String
+  type          OptionGroupType @default(SINGLE)
+  isRequired    Boolean         @default(false)
+  maxSelections Int?
+  sortOrder     Int             @default(0)
+  items         OptionItem[]
+  menuItems     MenuItem[]
+}
+
+model OptionItem {
+  id           String      @id @default(cuid())
+  groupId      String
+  name         String
+  priceCents   Int         @default(0)
+  isAvailable  Boolean     @default(true)
+  ingredientId String?
+  group        OptionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient? @relation(fields: [ingredientId], references: [id], onDelete: SetNull)
+}
+
+model Ingredient {
+  id              String                 @id @default(cuid())
+  name            String                 @unique
+  unit            String                 @default("kg")
+  currentStock    Float                  @default(0)
+  minStockAlert   Float                  @default(5)
+  isEssential     Boolean                @default(true)
+  isActive        Boolean                @default(true)
+  updatedAt       DateTime               @updatedAt
+  menuItems       MenuItemIngredient[]
+  optionItems     OptionItem[]
+  movements       StockMovement[]
+  deliveryItems   SupplierDeliveryItem[]
+}
+
+model MenuItemIngredient {
+  id               String     @id @default(cuid())
+  menuItemId       String
+  ingredientId     String
+  quantityRequired Float      @default(1)
+  isCritical       Boolean    @default(true)
+  menuItem         MenuItem   @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  ingredient       Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@unique([menuItemId, ingredientId])
+}
+
+model StoreSettings {
+  id                          String   @id @default("default")
+  autoDisableDishesOnStockout Boolean  @default(true)
+  updatedAt                   DateTime @updatedAt
+}
+
+model StockMovement {
+  id            String            @id @default(cuid())
+  ingredientId  String
+  type          StockMovementType
+  quantityDelta Float
+  reason        String?
+  staffUserId   String?
+  createdAt     DateTime          @default(now())
+  ingredient    Ingredient        @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  staffUser     StaffUser?        @relation(fields: [staffUserId], references: [id], onDelete: SetNull)
+}
+
+model SupplierDelivery {
+  id             String                 @id @default(cuid())
+  supplierName   String
+  deliveryDate   DateTime               @default(now())
+  invoiceRef     String?
+  totalCostCents Int                    @default(0)
+  notes          String?
+  createdAt      DateTime               @default(now())
+  items          SupplierDeliveryItem[]
+}
+
+model SupplierDeliveryItem {
+  id                 String           @id @default(cuid())
+  deliveryId         String
+  ingredientId       String
+  quantityReceived   Float
+  unitCostCents      Int              @default(0)
+  delivery           SupplierDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  ingredient         Ingredient       @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+}
+
+model Order {
+  id            String               @id @default(cuid())
+  orderNumber   String               @unique
+  customerName  String
+  customerPhone String
+  customerEmail String
+  pickupTime    String
+  notes         String?
+  totalCents    Int
+  status        OrderStatus          @default(PENDING)
+  source        OrderSource          @default(CLICK_AND_COLLECT)
+  paymentMethod PaymentMethod        @default(NON_PAYE)
+  cashierId     String?
+  cashSessionId String?
+  createdAt     DateTime             @default(now())
+  cashier       StaffUser?           @relation("CashierOrders", fields: [cashierId], references: [id])
+  cashSession   CashRegisterSession? @relation(fields: [cashSessionId], references: [id])
+  items         OrderItem[]
+}
+
+model OrderItem {
+  id                  String   @id @default(cuid())
+  orderId             String
+  menuItemId          String
+  name                String
+  priceCents          Int
+  unitPriceCents      Int      @default(0)
+  quantity            Int
+  selectedOptionsJson Json?
+  itemNote            String?
+  order               Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem            MenuItem @relation(fields: [menuItemId], references: [id])
+}
+
+model CashRegisterSession {
+  id                    String            @id @default(cuid())
+  openedById            String
+  closedById            String?
+  openedAt              DateTime          @default(now())
+  closedAt              DateTime?
+  openingFloatCents     Int               @default(0)
+  expectedCashCents     Int               @default(0)
+  countedCashCents      Int?
+  totalCardCents        Int               @default(0)
+  totalTicketRestoCents Int               @default(0)
+  totalRevenueCents     Int               @default(0)
+  orderCount            Int               @default(0)
+  status                CashSessionStatus @default(OPEN)
+  notes                 String?
+  billetageJson         Json?
+  openedBy              StaffUser         @relation("OpenedSessions", fields: [openedById], references: [id])
+  closedBy              StaffUser?        @relation("ClosedSessions", fields: [closedById], references: [id])
+  orders                Order[]
+}
+
+model ImportLog {
+  id           String   @id @default(cuid())
+  importedBy   String
+  fileName     String
+  itemsCreated Int      @default(0)
+  itemsUpdated Int      @default(0)
+  createdAt    DateTime @default(now())
+}
+
+model CustomerLead {
+  id               String     @id @default(cuid())
+  firstName        String
+  email            String     @unique
+  phone            String?
+  marketingOptIn   Boolean    @default(false)
+  unsubscribeToken String     @unique @default(cuid())
+  source           LeadSource
+  lastPlayedAt     DateTime?
+  createdAt        DateTime   @default(now())
+}
+
+model ReviewFeedback {
+  id             String   @id @default(cuid())
+  rating         Int
+  comment        String?
+  customerEmail  String?
+  routedToGoogle Boolean  @default(false)
+  createdAt      DateTime @default(now())
+}
+
+model PromotionConfig {
+  id              String    @id @default(cuid())
+  title           String
+  subtitle        String
+  description     String
+  promoType       PromoType @default(MONTHLY_RAFFLE)
+  prizeLabel      String
+  googleReviewUrl String
+  isActive        Boolean   @default(true)
+  updatedAt       DateTime  @updatedAt
+}
+
+model MiniGameConfig {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  description  String
+  isActive     Boolean  @default(false)
+  cooldownDays Int      @default(7)
+  prizesJson   Json
+  updatedAt    DateTime @updatedAt
+}
+
+model PromoCode {
+  id            String          @id @default(cuid())
+  code          String          @unique
+  rewardLabel   String
+  customerEmail String
+  source        PromoSource
+  status        PromoCodeStatus @default(ACTIVE)
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime        @default(now())
+}
+
+model ScanEvent {
+  id        String     @id @default(cuid())
+  source    ScanSource
+  createdAt DateTime   @default(now())
+}
